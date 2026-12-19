@@ -21,10 +21,25 @@ class Validator:
         return bool(re.fullmatch(r"\d{9,12}", str(id_card).strip()))
 
     @staticmethod
+    def normalize_phone(phone):
+        """Normalize phone number, full email, or username+digits (auto @gmail.com)."""
+        cleaned = str(phone).strip()
+        if re.fullmatch(r"0\d{8,9}", cleaned):
+            return cleaned
+        if "@" in cleaned:
+            return cleaned.lower()
+        if re.fullmatch(r"(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9._%+-]+", cleaned):
+            return f"{cleaned.lower()}@gmail.com"
+        return cleaned
+
+    @staticmethod
     def validate_phone(phone):
         if phone is None or isinstance(phone, bool):
             return False
-        return bool(re.fullmatch(r"0\d{8,9}", str(phone).strip()))
+        normalized = Validator.normalize_phone(phone)
+        is_phone = bool(re.fullmatch(r"0\d{8,9}", normalized))
+        is_email = bool(re.fullmatch(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", normalized))
+        return is_phone or is_email
 
     @staticmethod
     def validate_gender(gender):
@@ -69,8 +84,10 @@ class Person:
     @phone.setter
     def phone(self, value):
         if not Validator.validate_phone(value):
-            raise ValueError("Invalid phone: must start with 0 and have 9-10 digits.")
-        self.__phone = str(value).strip()
+            raise ValueError(
+                "Invalid phone/email: enter phone (0xxxxxxxxx), full email, or username+number (auto @gmail.com)."
+            )
+        self.__phone = Validator.normalize_phone(value)
 
     @property
     def gender(self):
@@ -85,7 +102,7 @@ class Person:
     def get_info(self):
         return (
             f"Name: {self.name} | ID Card: {self.id_card} | "
-            f"Phone: {self.phone} | Gender: {self.gender}"
+            f"Phone/Email: {self.phone} | Gender: {self.gender}"
         )
 
     def __str__(self):

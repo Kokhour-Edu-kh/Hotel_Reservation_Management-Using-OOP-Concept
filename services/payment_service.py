@@ -1,10 +1,10 @@
 from pathlib import Path
 
 from models.payment import Payment
-from utils.excel_handler import ExcelHandler
+from utils.csv_handler import CsvHandler
 from utils.table_formatter import print_table
 
-DEFAULT_PAYMENTS_FILE = Path(__file__).resolve().parent.parent / "data" / "payments.xlsx"
+DEFAULT_PAYMENTS_FILE = Path(__file__).resolve().parent.parent / "data" / "payments.csv"
 PAYMENT_HEADERS = [
     "payment_id",
     "reservation_id",
@@ -22,20 +22,20 @@ PAYMENT_HEADERS = [
 
 
 class PaymentService:
-    """Manages hotel reservation payments with Excel persistence."""
+    """Manages hotel reservation payments with CSV persistence."""
 
     def __init__(self, data_file=DEFAULT_PAYMENTS_FILE):
         self.__payments = []
-        self.excel = ExcelHandler(data_file, PAYMENT_HEADERS, sheet_name="Payments")
+        self.csv = CsvHandler(data_file, PAYMENT_HEADERS)
         self.load()
 
     def load(self):
-        """Load payment records from the Excel file."""
-        self.__payments = [Payment.from_dict(row) for row in self.excel.read_rows()]
+        """Load payment records from the CSV file."""
+        self.__payments = [Payment.from_dict(row) for row in self.csv.read_rows()]
 
     def save(self):
-        """Persist all payment records to the Excel file."""
-        self.excel.write_rows(self.get_payment_records())
+        """Persist all payment records to the CSV file."""
+        self.csv.write_rows(self.get_payment_records())
 
     def make_payment(self, payment, amount):
         for existing in self.__payments:
@@ -117,10 +117,28 @@ class PaymentService:
         self.save()
         return payment
 
+    def refund_payment(self, reservation_id, fee_rate=0.10):
+        """Refund a paid reservation after deducting the cancellation fee."""
+        payment = self.find_by_reservation(reservation_id)
+        if payment is None:
+            raise KeyError(f"Payment for reservation '{reservation_id}' not found.")
+        fee, refund_amount = payment.refund(fee_rate=fee_rate)
+        self.save()
+        return payment, fee, refund_amount
+
+    def refund_for_date_change(self, reservation_id, check_in, check_out):
+        """Refund unused nights (no fee) when reservation dates are shortened."""
+        payment = self.find_by_reservation(reservation_id)
+        if payment is None:
+            raise KeyError(f"Payment for reservation '{reservation_id}' not found.")
+        refund_amount = payment.refund_date_change(check_in, check_out)
+        self.save()
+        return payment, refund_amount
+
     def is_paid(self, reservation_id):
         target = str(reservation_id).strip().upper()
         for payment in self.__payments:
-            if payment.reservation_id == target:
+            if payment.reservation_id == target and payment.status == "PAID":
                 return True
         return False
 

@@ -77,7 +77,7 @@ class Hotel:
                 if choice == "1":
                     name = self._prompt("Name: ")
                     id_card = self._prompt("ID Card (9-12 digits): ")
-                    phone = self._prompt("Phone (starts with 0, 9-10 digits): ")
+                    phone = self._prompt("Phone (0xxxxxxxxx) or Email/username123: ")
                     gender = self._prompt("Gender (Male/Female): ")
                     customer = self.customer_service.register_customer(
                         name, id_card, phone, gender
@@ -107,7 +107,7 @@ class Hotel:
                         cid,
                         name=self._prompt("New Name: ") or None,
                         id_card=self._prompt("New ID Card: ") or None,
-                        phone=self._prompt("New Phone: ") or None,
+                        phone=self._prompt("New Phone or Email/username123: ") or None,
                         gender=self._prompt("New Gender: ") or None,
                     )
                     print("\t\tUpdated:", updated)
@@ -250,7 +250,7 @@ class Hotel:
             print("\t\t4. Change Reservation Dates")
             print("\t\t5. Check-In")
             print("\t\t6. Check-Out")
-            print("\t\t7. Cancel Reservation")
+            print("\t\t7. Cancel & Refund Reservation")
             print("\t\t0. Back to Main Menu")
             choice = self._prompt("Choose: ").strip()
 
@@ -264,7 +264,9 @@ class Hotel:
                         continue
 
                     self.customer_service.display_all_customers()
-                    res_num = self._prompt("Reservation ID (e.g., R001): ").strip()
+                    for i in range (1, 999):
+                        res_num = f"R{i:03d}"
+                        i += 1  #######this code changed3
                     if not res_num:
                         print("\t\tReservation ID cannot be empty.")
                         continue
@@ -345,8 +347,47 @@ class Hotel:
                         continue
                     self.reservation_service.display_reservations()
                     res_num = self._prompt("Reservation ID: ").strip()
-                    reservation = self.reservation_service.cancel_reservation(res_num)
-                    print("\t\tCancelled:", reservation)
+                    reservation = self.reservation_service.find_by_number(res_num)
+
+                    if reservation.status not in ("Booked", "Reserved"):
+                        if reservation.status == "Checked-In":
+                            raise ValueError("Cannot cancel reservation after check-in!")
+                        raise ValueError(f"Cannot cancel a {reservation.status} reservation.")
+
+                    if self.payment_service.is_paid(reservation.number):
+                        existing_payment = self.payment_service.find_by_reservation(reservation.number)
+                        paid_amount = existing_payment.amount_paid
+                        fee = round(paid_amount * 0.10, 2)
+                        refund_amount = round(paid_amount - fee, 2)
+
+                        print("\n\t\t--- Cancel & Refund Summary ---")
+                        print(f"\t\tReservation ID        : {reservation.number}")
+                        print(f"\t\tTotal Paid            : ${paid_amount:.2f}")
+                        print(f"\t\tCancellation Fee (10%): ${fee:.2f}")
+                        print(f"\t\tRefund to Customer    : ${refund_amount:.2f}")
+
+                        if not self._ask_yes_no("Confirm cancel and refund? (y/n): ", default=False):
+                            print("\t\tCancellation aborted.")
+                            continue
+
+                        cancelled = self.reservation_service.cancel_reservation(
+                            reservation.number, payment_status="Refunded"
+                        )
+                        payment, fee, refund_amount = self.payment_service.refund_payment(
+                            reservation.number, fee_rate=0.10
+                        )
+                        payment.display_receipt()
+                        print(
+                            f"\t\tCancelled & Refunded ${refund_amount:.2f} "
+                            f"(10% fee kept: ${fee:.2f}):",
+                            cancelled,
+                        )
+                    else:
+                        if not self._ask_yes_no("Confirm cancel reservation? (y/n): ", default=False):
+                            print("\t\tCancellation aborted.")
+                            continue
+                        cancelled = self.reservation_service.cancel_reservation(reservation.number)
+                        print("\t\tCancelled:", cancelled)
 
                 elif choice == "0":
                     break
@@ -373,7 +414,7 @@ class Hotel:
 
         while True:
             try:
-                print("\t\tPayment Method: 1. Cash  2. Card  0. Cancel Reservation")
+                print("\t\tPayment Method: \n\t\t1. Cash  \n\t\t2. Card  \n\t\t0. Cancel Reservation")
                 method = self._prompt("Choose method (1-2, or 0 to cancel): ").strip()
                 if method == "0":
                     return False
@@ -430,14 +471,7 @@ class Hotel:
             return
 
         if diff < 0:
-            self.payment_service.update_payment_dates(
-                reservation.number, reservation.check_in, reservation.check_out, additional_paid=0.0
-            )
-            print(
-                f"\t\tDates updated. New total (${new_total:.2f}) is less than previous payment "
-                f"(${already_paid:.2f}). No extra payment needed."
-            )
-            print("\t\tUpdated:", reservation)
+            self._refund_date_change(reservation, old_in, old_out, already_paid, new_total)
             return
 
         print("\n\t\t--- Additional Payment Required ---")
@@ -490,6 +524,46 @@ class Hotel:
             except ValueError as e:
                 print(f"\t\tError: {e}")
                 print("\t\tPlease try again.")
+
+    def _refund_date_change(self, reservation, old_in, old_out, already_paid, new_total):
+        """Refund unused nights with no fee when a paid reservation is shortened."""
+        old_nights = (old_out - old_in).days
+        new_nights = reservation.nights()
+        unused_nights = max(0, old_nights - new_nights)
+        refund_amount = round(already_paid - new_total, 2)
+
+        print("\n\t\t--- Date Change Refund Summary (No Fee) ---")
+        print(f"\t\tReservation ID     : {reservation.number}")
+        print(
+            f"\t\tPrevious Stay      : {old_in.strftime('%Y-%m-%d')} to "
+            f"{old_out.strftime('%Y-%m-%d')} ({old_nights} night(s))"
+        )
+        print(
+            f"\t\tNew Stay           : {reservation.check_in.strftime('%Y-%m-%d')} to "
+            f"{reservation.check_out.strftime('%Y-%m-%d')} ({new_nights} night(s))"
+        )
+        print(f"\t\tUnused Nights      : {unused_nights}")
+        print(f"\t\tPrevious Paid      : ${already_paid:.2f}")
+        print(f"\t\tNew Total          : ${new_total:.2f}")
+        print("\t\tRefund Fee (0%)    : $0.00 (No fee)")
+        print(f"\t\tRefund to Customer : ${refund_amount:.2f}")
+
+        if not self._ask_yes_no("Confirm date change and refund? (y/n): ", default=False):
+            reservation.check_in = old_in
+            reservation.check_out = old_out
+            self.reservation_service.save()
+            print("\t\tDate change cancelled. Previous dates restored.")
+            return
+
+        updated_payment, refunded = self.payment_service.refund_for_date_change(
+            reservation.number, reservation.check_in, reservation.check_out
+        )
+        updated_payment.display_receipt()
+        print(
+            f"\t\tDates updated! Refunded ${refunded:.2f} for {unused_nights} unused night(s) "
+            "(0% fee)."
+        )
+        print("\t\tUpdated:", reservation)
 
     def payment_menu(self):
         while True:
