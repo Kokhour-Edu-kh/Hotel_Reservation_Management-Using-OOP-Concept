@@ -92,7 +92,7 @@ class DeluxeRoom(Room):
         return "Deluxe"
 
     def get_amenities(self):
-        return ["Wi-Fi", "TV", "Air Conditioning", "Mini-Bar"]
+        return ["Wi-Fi", "TV", "Air Conditioning", "Free-Breakfast"]
 
 
 class SuiteRoom(Room):
@@ -103,7 +103,7 @@ class SuiteRoom(Room):
         return "Suite"
 
     def get_amenities(self):
-        return ["Wi-Fi", "TV", "Air Conditioning", "Living Area"]
+        return ["Wi-Fi", "TV", "Air Conditioning", "Free-breakfast","Laundry service"]
 
 
 ROOM_TYPE_MAP = {

@@ -1,10 +1,10 @@
 from pathlib import Path
 
 from models.reservation import Reservation
-from utils.excel_handler import ExcelHandler
+from utils.csv_handler import CsvHandler
 from utils.table_formatter import print_table
 
-DEFAULT_RESERVATIONS_FILE = Path(__file__).resolve().parent.parent / "data" / "reservations.xlsx"
+DEFAULT_RESERVATIONS_FILE = Path(__file__).resolve().parent.parent / "data" / "reservations.csv"
 RESERVATION_HEADERS = [
     "reservation_id",
     "customer_id",
@@ -21,18 +21,18 @@ ACTIVE_STATUSES = ("Booked", "Reserved", "Checked-In")
 
 
 class ReservationService:
-    """Manages hotel reservations with Excel persistence."""
+    """Manages hotel reservations with CSV persistence."""
 
     def __init__(self, room_service, data_file=DEFAULT_RESERVATIONS_FILE):
         self.room_service = room_service
         self.reservations = []
-        self.excel = ExcelHandler(data_file, RESERVATION_HEADERS, sheet_name="Reservations")
+        self.csv = CsvHandler(data_file, RESERVATION_HEADERS)
         self.load()
 
     def load(self):
-        """Load reservations from the Excel file and link each to its Room object."""
+        """Load reservations from the CSV file and link each to its Room object."""
         self.reservations = []
-        for row in self.excel.read_rows():
+        for row in self.csv.read_rows():
             room_number = str(row.get("room_number", "")).strip()
             room = self.room_service.find_room(room_number)
             if room is None:
@@ -51,9 +51,9 @@ class ReservationService:
             self.reservations.append(reservation)
 
     def save(self):
-        """Persist all reservation records to the Excel file."""
+        """Persist all reservation records to the CSV file."""
         records = [reservation.to_dict() for reservation in self.reservations]
-        self.excel.write_rows(records)
+        self.csv.write_rows(records)
 
     def has_active_reservation(self, room_number):
         """Return True if the room has an active (Reserved/Booked or Checked-In) reservation."""
@@ -204,6 +204,19 @@ class ReservationService:
             reservation.room.is_available = True
         self.save()
         self.room_service.save()
+        return reservation
+
+    def cancel_reservation(self, number, payment_status=None):
+        """Cancel a reservation only before check-in."""
+        reservation = self.find_by_number(number)
+        if reservation.status not in ("Booked", "Reserved"):
+            if reservation.status == "Checked-In":
+                raise ValueError("Cannot cancel reservation after check-in!")
+            raise ValueError(f"Cannot cancel a {reservation.status} reservation.")
+        reservation.status = "Cancelled"
+        if payment_status is not None:
+            reservation.payment = payment_status
+        self.save()
         return reservation
 
     def remove_reservation(self, number):

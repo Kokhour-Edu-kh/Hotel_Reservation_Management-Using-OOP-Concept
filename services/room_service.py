@@ -1,29 +1,29 @@
 from pathlib import Path
 
 from models.room import Room
-from utils.excel_handler import ExcelHandler
+from utils.csv_handler import CsvHandler
 from utils.table_formatter import print_table
 
-DEFAULT_ROOMS_FILE = Path(__file__).resolve().parent.parent / "data" / "rooms.xlsx"
+DEFAULT_ROOMS_FILE = Path(__file__).resolve().parent.parent / "data" / "rooms.csv"
 ROOM_HEADERS = ["room_number", "room_type", "beds", "price", "status", "amenities"]
 
 
 class RoomService:
-    """Manages hotel rooms with Excel persistence."""
+    """Manages hotel rooms with CSV persistence."""
 
     def __init__(self, data_file=DEFAULT_ROOMS_FILE):
         self.rooms = []
-        self.excel = ExcelHandler(data_file, ROOM_HEADERS, sheet_name="Rooms")
+        self.csv = CsvHandler(data_file, ROOM_HEADERS)
         self.load()
 
     def load(self):
-        """Load room records from the Excel file."""
-        self.rooms = [Room.from_dict(row) for row in self.excel.read_rows()]
+        """Load room records from the CSV file."""
+        self.rooms = [Room.from_dict(row) for row in self.csv.read_rows()]
 
     def save(self):
-        """Persist all room records to the Excel file."""
+        """Persist all room records to the CSV file."""
         records = [room.to_dict() for room in self.rooms]
-        self.excel.write_rows(records)
+        self.csv.write_rows(records)
 
     def find_room(self, room_number):
         target = str(room_number).strip().lower()
@@ -49,7 +49,7 @@ class RoomService:
             return False
         self.rooms.append(room)
         self.save()
-        print(f"Room {room.room_number} added successfully.")
+        print(f"\t\tRoom {room.room_number} added successfully.")
         return True
 
     def display_rooms_table(self, rooms, reserved_rooms=None):

@@ -2,27 +2,27 @@ import re
 from pathlib import Path
 
 from models.customer import Customer, Validator
-from utils.excel_handler import ExcelHandler
+from utils.csv_handler import CsvHandler
 from utils.table_formatter import print_table
 
-DEFAULT_CUSTOMERS_FILE = Path(__file__).resolve().parent.parent / "data" / "customers.xlsx"
+DEFAULT_CUSTOMERS_FILE = Path(__file__).resolve().parent.parent / "data" / "customers.csv"
 CUSTOMER_HEADERS = ["customer_id", "name", "id_card", "phone", "gender"]
 
 
 class CustomerService:
-    """Manages hotel customers with Excel persistence."""
+    """Manages hotel customers with CSV persistence."""
 
     def __init__(self, data_file=DEFAULT_CUSTOMERS_FILE):
         self.__customers = {}
         self.__next_number = 1
-        self.excel = ExcelHandler(data_file, CUSTOMER_HEADERS, sheet_name="Customers")
+        self.csv = CsvHandler(data_file, CUSTOMER_HEADERS)
         self.load()
 
     def load(self):
-        """Load customer records from the Excel file."""
+        """Load customer records from the CSV file."""
         self.__customers = {}
         max_num = 0
-        for row in self.excel.read_rows():
+        for row in self.csv.read_rows():
             customer = Customer.from_dict(row)
             self.__customers[customer.customer_id] = customer
             match = re.fullmatch(r"C(\d+)", customer.customer_id)
@@ -31,9 +31,9 @@ class CustomerService:
         self.__next_number = max_num + 1
 
     def save(self):
-        """Persist all customer records to the Excel file."""
+        """Persist all customer records to the CSV file."""
         records = [customer.to_dict() for customer in self.__customers.values()]
-        self.excel.write_rows(records)
+        self.csv.write_rows(records)
 
     def __generate_id(self):
         while f"C{self.__next_number:03d}" in self.__customers:
@@ -49,7 +49,7 @@ class CustomerService:
         )
 
     def register_customer(self, name, id_card, phone, gender):
-        """Validate and register a new customer, then save to Excel."""
+        """Validate and register a new customer, then save to CSV."""
         if self.__id_card_exists(str(id_card).strip()):
             raise ValueError("This ID card is already registered.")
         customer = Customer(self.__generate_id(), name, id_card, phone, gender)
@@ -61,7 +61,7 @@ class CustomerService:
         if not customers:
             print("No customers to display.")
             return
-        headers = ["Customer ID", "Name", "ID Card", "Phone", "Gender"]
+        headers = ["Customer ID", "Name", "ID Card", "Phone / Email", "Gender"]
         rows = [
             [c.customer_id, c.name, c.id_card, c.phone, c.gender]
             for c in customers
@@ -84,7 +84,7 @@ class CustomerService:
         return self.__customers.get(str(customer_id).strip().upper())
 
     def search_customers(self, keyword):
-        """Search by customer ID, name, ID card, or phone."""
+        """Search by customer ID, name, ID card, or phone/email."""
         keyword = str(keyword).strip().lower()
         if not keyword:
             return []
@@ -93,11 +93,11 @@ class CustomerService:
             if keyword in c.customer_id.lower()
             or keyword in c.name.lower()
             or keyword in c.id_card
-            or keyword in c.phone
+            or keyword in c.phone.lower()
         ]
 
     def update_customer(self, customer_id, name=None, id_card=None, phone=None, gender=None):
-        """Update provided customer fields and save to Excel."""
+        """Update provided customer fields and save to CSV."""
         customer = self.get_customer(customer_id)
         if customer is None:
             raise ValueError("Customer not found.")
@@ -110,7 +110,7 @@ class CustomerService:
             if self.__id_card_exists(str(id_card).strip(), ignore_id=customer.customer_id):
                 raise ValueError("This ID card is already registered.")
         if phone is not None and not Validator.validate_phone(phone):
-            raise ValueError("Invalid phone.")
+            raise ValueError("Invalid phone/email.")
         if gender is not None and not Validator.validate_gender(gender):
             raise ValueError("Invalid gender.")
 
@@ -127,7 +127,7 @@ class CustomerService:
         return customer
 
     def delete_customer(self, customer_id):
-        """Delete a customer by ID and save to Excel."""
+        """Delete a customer by ID and save to CSV."""
         customer = self.get_customer(customer_id)
         if customer is None:
             raise ValueError("Customer not found.")
@@ -144,7 +144,7 @@ class CustomerService:
         if not Validator.validate_id_card(id_card):
             errors.append("ID card must be 9-12 digits.")
         if not Validator.validate_phone(phone):
-            errors.append("Phone must start with 0 and have 9-10 digits.")
+            errors.append("Phone/Email must start with 0 (9-10 digits) or be a valid email.")
         if not Validator.validate_gender(gender):
             errors.append("Gender must be Male or Female.")
         return errors

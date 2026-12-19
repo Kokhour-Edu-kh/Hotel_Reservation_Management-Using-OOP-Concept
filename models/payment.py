@@ -74,6 +74,35 @@ class Payment(ABC):
         self.__amount_paid = self.calculate_cost()
         self.__status = "PAID"
 
+    def refund(self, fee_rate=0.10):
+        """Refund a paid reservation after deducting the cancellation fee (default 10%)."""
+        if self.__status != "PAID":
+            raise ValueError("Only a paid reservation can be refunded!")
+        fee = round(self.__amount_paid * fee_rate, 2)
+        refund_amount = round(self.__amount_paid - fee, 2)
+        self.__amount_paid = fee
+        self.__status = "REFUNDED"
+        return fee, refund_amount
+
+    def refund_date_change(self, new_check_in, new_check_out):
+        """Refund unused nights with no fee when a paid reservation is shortened."""
+        if self.__status != "PAID":
+            raise ValueError("Only a paid reservation can be refunded!")
+        parsed_in = _parse_date_str(new_check_in)
+        parsed_out = _parse_date_str(new_check_out)
+        if parsed_out <= parsed_in:
+            raise ValueError("Check-out date must be after check-in date!")
+        new_nights = (parsed_out - parsed_in).days
+        new_cost = round(new_nights * self.price_per_night, 2)
+        refund_amount = round(self.__amount_paid - new_cost, 2)
+        if refund_amount <= 0:
+            raise ValueError("New total must be less than amount paid to issue a refund.")
+        self.check_in = parsed_in
+        self.check_out = parsed_out
+        self.__amount_paid = new_cost
+        self.__status = "PAID"
+        return refund_amount
+
     def restore_state(self, amount_paid, status):
         """Restore persisted payment state when loading from storage."""
         self.__amount_paid = float(amount_paid)
@@ -88,7 +117,7 @@ class Payment(ABC):
         pass
 
     def display_receipt(self):
-        if self.status != "PAID":
+        if self.status not in ("PAID", "REFUNDED"):
             print("Payment has not been completed!")
             return
 
@@ -106,7 +135,12 @@ class Payment(ABC):
         print("----------------------------------------")
         print(f"Total Cost     : ${self.calculate_cost():.2f}")
         print(f"Payment Method : {self.get_payment_method()}")
-        print(f"Amount Paid    : ${self.amount_paid:.2f}")
+        if self.status == "REFUNDED":
+            refund_amount = round(self.calculate_cost() - self.amount_paid, 2)
+            print(f"Cancel Fee(10%): ${self.amount_paid:.2f}")
+            print(f"Refund Amount  : ${refund_amount:.2f}")
+        else:
+            print(f"Amount Paid    : ${self.amount_paid:.2f}")
         print(f"Status         : {self.status}")
         print("==================================================")
         print("    Thank you for your stay! See you next time.")
