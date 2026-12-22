@@ -92,6 +92,24 @@ class ReservationService:
                 return True
         return False
 
+    def generate_reservation_id(self, payment_service=None):
+        """Return the first unused reservation ID across reservations and payments.
+
+        Uses 3-digit format (R001-R999) and automatically expands to R1000+ if R001-R999
+        are all taken (including when R999 already exists).
+        """
+        existing = {r.number for r in self.reservations}
+        num = 1
+        while True:
+            candidate = f"R{num:03d}" if num <= 999 else f"R{num}"
+            paid_exists = (
+                payment_service is not None
+                and payment_service.search_payment(candidate) is not None
+            )
+            if candidate not in existing and not paid_exists:
+                return candidate
+            num += 1
+
     def make_reservation(self, number, guest_name, room_number, check_in, check_out, customer_id=""):
         reservation_id = str(number).strip().upper()
         if any(r.number == reservation_id for r in self.reservations):
@@ -192,18 +210,6 @@ class ReservationService:
         reservation.check_in = new_in
         reservation.check_out = new_out
         self.save()
-        return reservation
-
-    def cancel_reservation(self, number):
-        reservation = self.find_by_number(number)
-        if reservation.status == "Checked-Out":
-            raise ValueError("Cannot cancel a checked-out reservation.")
-        was_checked_in = reservation.status == "Checked-In"
-        reservation.status = "Cancelled"
-        if was_checked_in:
-            reservation.room.is_available = True
-        self.save()
-        self.room_service.save()
         return reservation
 
     def cancel_reservation(self, number, payment_status=None):
