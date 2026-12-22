@@ -4,7 +4,7 @@ room_number,room_type,beds,price,status,amenities
 103,Suite,3,145.0,Available,"Wi-Fi, TV, Air Conditioning, Free-breakfast, Laundry service"
 201,Deluxe,2,90.0,Available,"Wi-Fi, TV, Air Conditioning, Free-Breakfast"
 202,Standard,1,35.0,Available,"Wi-Fi, TV, Air Conditioning"
-203,Standard,1,40.0,Available,"Wi-Fi, TV, Air Conditioning"
+203,Standard,1,40.0,Occupied,"Wi-Fi, TV, Air Conditioning"
 204,Deluxe,2,95.0,Available,"Wi-Fi, TV, Air Conditioning, Free-Breakfast"
 205,Suite,3,160.0,Available,"Wi-Fi, TV, Air Conditioning, Free-breakfast, Laundry service"
 301,Standard,1,45.0,Available,"Wi-Fi, TV, Air Conditioning"
