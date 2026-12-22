@@ -91,19 +91,19 @@ class RoomService:
             print(f"Room {room_number} not found.")
             return False
 
-        if new_price is not None:
-            if new_price <= 0:
-                print("Price must be greater than 0.")
-                return False
-            room.price = float(new_price)
+        # Validate all fields before mutating the in-memory Room object
+        if new_price is not None and new_price <= 0:
+            print("Price must be greater than 0.")
+            return False
+        if new_beds is not None and new_beds < 1:
+            print("Beds must be at least 1.")
+            return False
 
+        if new_price is not None:
+            room.price = float(new_price)
         if new_available is not None:
             room.is_available = bool(new_available)
-
         if new_beds is not None:
-            if new_beds < 1:
-                print("Beds must be at least 1.")
-                return False
             room.beds = int(new_beds)
 
         self.save()
