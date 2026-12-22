@@ -267,7 +267,7 @@ class Hotel:
                     res_num = self.reservation_service.generate_reservation_id(
                         self.payment_service
                     )
-                    print(f"\t\tAuto-generated Reservation ID: {res_num}")
+                    print(f"\t\t Reservation ID: {res_num}")
 
                     cust_id = self._prompt("Customer ID (e.g., C001): ").strip()
                     customer = self.customer_service.get_customer(cust_id)
