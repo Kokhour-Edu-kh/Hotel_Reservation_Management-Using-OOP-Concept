@@ -264,15 +264,10 @@ class Hotel:
                         continue
 
                     self.customer_service.display_all_customers()
-                    for i in range (1, 999):
-                        res_num = f"R{i:03d}"
-                        i += 1  #######this code changed3
-                    if not res_num:
-                        print("\t\tReservation ID cannot be empty.")
-                        continue
-                    if self.payment_service.is_paid(res_num) or self.payment_service.search_payment(res_num):
-                        print(f"\t\tReservation/Payment ID '{res_num.upper()}' already exists.")
-                        continue
+                    res_num = self.reservation_service.generate_reservation_id(
+                        self.payment_service
+                    )
+                    print(f"\t\tAuto-generated Reservation ID: {res_num}")
 
                     cust_id = self._prompt("Customer ID (e.g., C001): ").strip()
                     customer = self.customer_service.get_customer(cust_id)
@@ -559,10 +554,7 @@ class Hotel:
             reservation.number, reservation.check_in, reservation.check_out
         )
         updated_payment.display_receipt()
-        print(
-            f"\t\tDates updated! Refunded ${refunded:.2f} for {unused_nights} unused night(s) "
-            "(0% fee)."
-        )
+        print(f"\t\tDates updated! Refunded ${refunded:.2f} for {unused_nights} unused night(s) ")
         print("\t\tUpdated:", reservation)
 
     def payment_menu(self):
