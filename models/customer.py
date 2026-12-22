@@ -1,7 +1,5 @@
 import re
 
-
-
 class Validator:
     """Static validation rules for customer information."""
 
